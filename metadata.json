@@ -1,0 +1,6 @@
+{
+  "name": "Supabase Starter",
+  "description": "A React application configured with a Supabase client connection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
