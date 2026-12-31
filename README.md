@@ -1,7 +1,7 @@
-# Campus 360 – College OD Management System
+# Campus Connect – College OD Management System
 
 ## Overview
-Campus 360 is a centralized On-Duty (OD) management system designed to simplify and organize the college OD request process through a role-based platform.
+Campus Connect is a centralized On-Duty (OD) management system designed to simplify and organize the college OD request process through a role-based platform.
 
 ## Problem Statement
 Traditional OD management involves manual paperwork and scattered records, making it difficult to track requests, verify information, and manage approvals efficiently.
