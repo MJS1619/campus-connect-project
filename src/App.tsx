@@ -75,6 +75,62 @@ function isProtectedDashboardRoute(route: AppRoute): boolean {
   return route === '/student' || route === '/faculty' || route === '/management';
 }
 
+interface AuthCallbackState {
+  isEmailVerification: boolean;
+  errorMessage: string;
+}
+
+function captureAuthCallback(): AuthCallbackState {
+  if (typeof window === 'undefined') {
+    return { isEmailVerification: false, errorMessage: '' };
+  }
+
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+
+  const errorCode =
+    searchParams.get('error_code') || hashParams.get('error_code') || '';
+  const errorParam =
+    searchParams.get('error') || hashParams.get('error') || '';
+  const errorDescription =
+    searchParams.get('error_description') ||
+    hashParams.get('error_description') ||
+    '';
+
+  const authType = searchParams.get('type') || hashParams.get('type') || '';
+  const hasVerifiedFlag = searchParams.get('verified') === '1';
+  const hasAuthCode = searchParams.has('code');
+
+  if (errorParam || errorDescription || errorCode) {
+    const normalizedDescription = errorDescription.replace(/\+/g, ' ').trim();
+    const message =
+      errorCode === 'otp_expired' ||
+      /expired|invalid/i.test(normalizedDescription)
+        ? 'This confirmation link has expired or has already been used. If your email is already verified, you can sign in below.'
+        : normalizedDescription ||
+          'Unable to verify your email link. Please try signing in or request a new confirmation email.';
+    return {
+      isEmailVerification: false,
+      errorMessage: message,
+    };
+  }
+
+  const isEmailVerification =
+    hasVerifiedFlag ||
+    authType === 'signup' ||
+    (hasAuthCode && window.location.pathname === '/student/login');
+
+  return {
+    isEmailVerification,
+    errorMessage: '',
+  };
+}
+
+const initialAuthCallback = captureAuthCallback();
+let emailVerificationFinished =
+  !initialAuthCallback.isEmailVerification && !initialAuthCallback.errorMessage;
+let verificationCompletionPromise: Promise<boolean> | null = null;
+
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
     getRouteFromPath(window.location.pathname)
@@ -85,17 +141,22 @@ export default function App() {
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [portalMismatchError, setPortalMismatchError] = useState('');
+  const [authSuccessMessage, setAuthSuccessMessage] = useState('');
   const [signingOut, setSigningOut] = useState(false);
 
   const loadedUserIdRef = useRef<string | null>(null);
   const inFlightUserIdRef = useRef<string | null>(null);
   const fetchRequestIdRef = useRef(0);
   const expectedPortalRef = useRef<UserRole | null>(null);
+  const handlingVerificationRef = useRef(
+    initialAuthCallback.isEmailVerification && !emailVerificationFinished
+  );
 
   const navigate = useCallback(
     (nextRoute: AppRoute, replace = false, clearMismatch = true) => {
       if (clearMismatch) {
         setPortalMismatchError('');
+        setAuthSuccessMessage('');
       }
       if (window.location.pathname !== nextRoute) {
         if (replace) {
@@ -215,28 +276,82 @@ export default function App() {
   useEffect(() => {
     let active = true;
 
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
+    const finalizeCallback = async () => {
+      try {
+        if (!emailVerificationFinished && initialAuthCallback.errorMessage) {
+          emailVerificationFinished = true;
+          window.history.replaceState({}, '', '/student/login');
+          if (!active) return;
+          setSession(null);
+          setProfile(null);
+          setPortalMismatchError(initialAuthCallback.errorMessage);
+          setRoute('/student/login');
+          return;
+        }
+
+        if (!emailVerificationFinished && initialAuthCallback.isEmailVerification) {
+          handlingVerificationRef.current = true;
+
+          if (!verificationCompletionPromise) {
+            verificationCompletionPromise = (async () => {
+              const { data } = await supabase.auth.getSession();
+              if (data.session) {
+                await supabase.auth.signOut({ scope: 'local' });
+              }
+              window.history.replaceState({}, '', '/student/login');
+              emailVerificationFinished = true;
+              return true;
+            })().catch(() => {
+              window.history.replaceState({}, '', '/student/login');
+              emailVerificationFinished = true;
+              return true;
+            });
+          }
+
+          await verificationCompletionPromise;
+          handlingVerificationRef.current = false;
+
+          if (!active) return;
+          fetchRequestIdRef.current += 1;
+          loadedUserIdRef.current = null;
+          inFlightUserIdRef.current = null;
+          expectedPortalRef.current = null;
+          setSession(null);
+          setProfile(null);
+          setProfileError('');
+          setPortalMismatchError('');
+          setAuthSuccessMessage(
+            'Email verified successfully. You can now sign in.'
+          );
+          setRoute('/student/login');
+          return;
+        }
+
+        const { data } = await supabase.auth.getSession();
         if (!active) return;
         const initialSession = data.session;
         setSession(initialSession);
         if (initialSession) {
           void fetchUserProfile(initialSession.user.id);
         }
-      })
-      .catch(() => {
+      } catch {
         if (!active) return;
         setSession(null);
-      })
-      .finally(() => {
+      } finally {
         if (active) setCheckingSession(false);
-      });
+      }
+    };
+
+    void finalizeCallback();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+
+      if (handlingVerificationRef.current) {
+        return;
+      }
 
       if (event === 'SIGNED_OUT' || !nextSession) {
         fetchRequestIdRef.current += 1;
@@ -284,8 +399,10 @@ export default function App() {
   }, [checkingSession, session, profile, route, navigate]);
 
   const handleSignInStart = useCallback((portalRole: UserRole) => {
+    handlingVerificationRef.current = false;
     expectedPortalRef.current = portalRole;
     setPortalMismatchError('');
+    setAuthSuccessMessage('');
   }, []);
 
   const handleAuthSuccess = useCallback(
@@ -437,6 +554,8 @@ export default function App() {
         portalRole={portalRole}
         externalError={portalMismatchError}
         onClearExternalError={() => setPortalMismatchError('')}
+        externalMessage={portalRole === 'student' ? authSuccessMessage : ''}
+        onClearExternalMessage={() => setAuthSuccessMessage('')}
         onSignInStart={handleSignInStart}
         onNavigateToSignUp={() => navigate('/signup')}
         onBackToPortals={() => navigate('/')}

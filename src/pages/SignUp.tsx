@@ -53,6 +53,7 @@ export default function SignUp({
         email: trimmedEmail,
         password,
         options: {
+          emailRedirectTo: `${window.location.origin}/student/login?verified=1`,
           data: {
             department: trimmedDepartment,
           },

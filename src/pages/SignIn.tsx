@@ -8,6 +8,8 @@ interface SignInProps {
   portalRole: UserRole;
   externalError?: string;
   onClearExternalError?: () => void;
+  externalMessage?: string;
+  onClearExternalMessage?: () => void;
   onSignInStart: (portalRole: UserRole) => void;
   onNavigateToSignUp: () => void;
   onBackToPortals: () => void;
@@ -74,6 +76,8 @@ export default function SignIn({
   portalRole,
   externalError = '',
   onClearExternalError,
+  externalMessage = '',
+  onClearExternalMessage,
   onSignInStart,
   onNavigateToSignUp,
   onBackToPortals,
@@ -92,6 +96,7 @@ export default function SignIn({
     event.preventDefault();
     setError('');
     onClearExternalError?.();
+    onClearExternalMessage?.();
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
@@ -171,6 +176,7 @@ export default function SignIn({
               onChange={(event) => {
                 setEmail(event.target.value);
                 if (externalError) onClearExternalError?.();
+                if (externalMessage) onClearExternalMessage?.();
               }}
               placeholder={config.placeholderEmail}
               className={`w-full h-11 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg transition-colors focus:outline-none focus:ring-2 ${config.inputFocusClass}`}
@@ -202,6 +208,12 @@ export default function SignIn({
           {displayedError && (
             <p className="text-sm text-red-700" role="alert">
               {displayedError}
+            </p>
+          )}
+
+          {!displayedError && externalMessage && (
+            <p className="text-sm text-emerald-700" role="status">
+              {externalMessage}
             </p>
           )}
 

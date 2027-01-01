@@ -86,18 +86,20 @@ export default function DashboardLayout({
                 {profile.email}
               </dd>
             </div>
-            <div className="py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <dt className="text-slate-500">Department</dt>
-              <dd
-                className={
-                  hasDepartment
-                    ? 'font-medium text-slate-900 break-words'
-                    : 'text-slate-500 break-words'
-                }
-              >
-                {hasDepartment ? departmentName : 'Not provided'}
-              </dd>
-            </div>
+            {profile.role === 'student' && (
+              <div className="py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                <dt className="text-slate-500">Department</dt>
+                <dd
+                  className={
+                    hasDepartment
+                      ? 'font-medium text-slate-900 break-words'
+                      : 'text-slate-500 break-words'
+                  }
+                >
+                  {hasDepartment ? departmentName : 'Not provided'}
+                </dd>
+              </div>
+            )}
           </dl>
 
           {children && (

@@ -271,14 +271,6 @@ export default function FacultyDashboard({
                   </dd>
                 </div>
               )}
-              {selectedStudent?.department?.trim() && (
-                <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                  <dt className="text-slate-500">Department</dt>
-                  <dd className="font-medium text-slate-900 break-words">
-                    {selectedStudent.department}
-                  </dd>
-                </div>
-              )}
               <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                 <dt className="text-slate-500">Event Name</dt>
                 <dd className="font-medium text-slate-900 break-words">
@@ -420,10 +412,7 @@ export default function FacultyDashboard({
                   <tbody className="divide-y divide-slate-100">
                     {requests.map((request) => {
                       const student = studentsById[request.student_id];
-                      const metaParts = [
-                        student?.department?.trim(),
-                        student?.email,
-                      ].filter(Boolean);
+                      const metaParts = [student?.email].filter(Boolean);
 
                       return (
                         <tr key={request.id}>
